@@ -110,6 +110,10 @@ class MainActivity : Activity() {
             box.addView(r)
         }
         box.addView(Button(this).apply {
+            text = "TikTok: reparar bibliotecas (splits)"; isAllCaps = false
+            setOnClickListener { repairTikTok() }
+        })
+        box.addView(Button(this).apply {
             text = "Google (GMS): ligar/desligar nos espaços"; isAllCaps = false
             setOnClickListener { installGms() }
         })
@@ -161,6 +165,7 @@ class MainActivity : Activity() {
                 try { BlackBoxCore.get().createUser(s.user) } catch (_: Throwable) {}
                 val r = BlackBoxCore.get().installPackageAsUser(s.pkg, s.user)
                 msg = if (r.success) "Instalado" else "Falhou: " + r.msg
+                if (r.success && s.pkg == TIKTOK) msg += "\n" + copySplitLibs(s)
             } catch (e: Throwable) {
                 msg = "Erro: " + e.message
             }
@@ -193,6 +198,51 @@ class MainActivity : Activity() {
             if (s === except || !installed(s)) continue
             try { BlackBoxCore.get().stopPackage(s.pkg, s.user) } catch (_: Throwable) {}
         }
+    }
+
+    /** O TikTok Lite da Play Store vem em pedaços (splits). O motor só copia o base.apk,
+     *  então as bibliotecas nativas dos splits ficam de fora. Copia elas para a pasta que o TikTok usa. */
+    private fun copySplitLibs(s: Slot): String {
+        return try {
+            try { BlackBoxCore.get().stopPackage(s.pkg, s.user) } catch (_: Throwable) {}
+            val ai = packageManager.getApplicationInfo(s.pkg, 0)
+            val splits = ai.splitSourceDirs ?: return "App sem splits"
+            val dest = java.io.File(applicationInfo.dataDir, "blackbox/data/user/${s.user}/${s.pkg}/files/esolib/arm64-v8a")
+            dest.mkdirs()
+            var n = 0
+            var found = ""
+            for (sp in splits) {
+                java.util.zip.ZipFile(sp).use { z ->
+                    val en = z.entries()
+                    while (en.hasMoreElements()) {
+                        val e = en.nextElement()
+                        if (e.isDirectory) continue
+                        val name = e.name
+                        if (name.startsWith("lib/arm64-v8a/") && name.endsWith(".so")) {
+                            val out = java.io.File(dest, name.substringAfterLast('/'))
+                            z.getInputStream(e).use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                            out.setReadable(true, false)
+                            out.setExecutable(true, false)
+                            n++
+                            if (name.endsWith("libssquiche.so")) found = java.io.File(sp).name
+                        }
+                    }
+                }
+            }
+            "Espaço ${s.user}: $n bibliotecas copiadas de ${splits.size} splits" +
+                (if (found.isNotEmpty()) " (libssquiche veio de $found)" else " (libssquiche NÃO está nos splits)") +
+                "\nDestino: " + dest.path
+        } catch (e: Throwable) { "Espaço ${s.user}: erro " + e.message }
+    }
+
+    private fun repairTikTok() {
+        toast("Reparando…")
+        Thread {
+            val sb = StringBuilder()
+            for (s in slots) if (s.pkg == TIKTOK && installed(s)) sb.append(copySplitLibs(s)).append("\n\n")
+            if (sb.isEmpty()) sb.append("Instale o TikTok primeiro.")
+            h.post { showText("Reparo das bibliotecas", sb.toString()) }
+        }.start()
     }
 
     private fun installGms() {
