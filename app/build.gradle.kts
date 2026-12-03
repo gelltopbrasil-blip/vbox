@@ -10,9 +10,20 @@ android {
         minSdk = 26
         // BlackBox precisa de targetSdk 28 no app hospedeiro (o Android novo bloqueia o motor se for maior)
         targetSdk = 28
-        versionCode = 4
-        versionName = "0.3.1"
+        versionCode = 1000 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
+        versionName = "0.3.4"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+    signingConfigs {
+        create("fixa") {
+            storeFile = file("vbox.keystore")
+            storePassword = "vboxkey123"
+            keyAlias = "vbox"
+            keyPassword = "vboxkey123"
+        }
+    }
+    buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.getByName("fixa") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

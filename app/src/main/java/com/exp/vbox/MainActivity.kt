@@ -110,7 +110,7 @@ class MainActivity : Activity() {
             box.addView(r)
         }
         box.addView(Button(this).apply {
-            text = "Gmail: instalar Google Play Services dentro (pesado)"; isAllCaps = false
+            text = "Google (GMS): ligar/desligar nos espaços"; isAllCaps = false
             setOnClickListener { installGms() }
         })
         box.addView(Button(this).apply {
@@ -196,18 +196,32 @@ class MainActivity : Activity() {
     }
 
     private fun installGms() {
-        toast("Instalando Google (pode demorar)…")
+        val core = BlackBoxCore.get()
+        val sup = try { core.isSupportGms() } catch (_: Throwable) { false }
+        if (!sup) { showText("Google (GMS)", "Este celular não tem o Google Play Services instalado, então o motor não consegue ligar o Google."); return }
+        val users = (0 until copies()).toList()
+        val on = users.all { try { core.isInstallGms(it) } catch (_: Throwable) { false } }
+        if (on) {
+            android.app.AlertDialog.Builder(this).setTitle("Google (GMS)")
+                .setMessage("O Google já está ligado nos espaços. Desligar apaga os dados do Google dentro do vbox.")
+                .setPositiveButton("Desligar") { _, _ ->
+                    Thread {
+                        for (u in users) try { core.uninstallGms(u) } catch (_: Throwable) {}
+                        h.post { toast("Google desligado"); refreshStatus() }
+                    }.start()
+                }
+                .setNegativeButton("Cancelar", null).show()
+            return
+        }
+        toast("Ligando o Google (pode demorar)…")
         Thread {
             val sb = StringBuilder()
-            for (pkg in listOf("com.google.android.gsf", "com.google.android.gms", "com.android.vending")) {
+            for (u in users) {
                 try {
-                    packageManager.getPackageInfo(pkg, 0)
-                } catch (_: Throwable) { sb.append("$pkg: não existe no celular\n"); continue }
-                try {
-                    try { BlackBoxCore.get().createUser(0) } catch (_: Throwable) {}
-                    val r = BlackBoxCore.get().installPackageAsUser(pkg, 0)
-                    sb.append(pkg).append(": ").append(if (r.success) "ok" else "falhou " + r.msg).append("\n")
-                } catch (e: Throwable) { sb.append("$pkg: erro ${e.message}\n") }
+                    try { core.createUser(u) } catch (_: Throwable) {}
+                    val r = core.installGms(u)
+                    sb.append("Espaço ").append(u).append(": ").append(if (r.success) "ok" else "falhou " + r.msg).append("\n")
+                } catch (e: Throwable) { sb.append("Espaço $u: erro ${e.message}\n") }
             }
             h.post { showText("Resultado Google", sb.toString()) }
         }.start()
