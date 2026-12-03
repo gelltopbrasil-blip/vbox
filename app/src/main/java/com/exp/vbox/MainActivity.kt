@@ -118,6 +118,10 @@ class MainActivity : Activity() {
             setOnClickListener { showLog() }
         })
         box.addView(Button(this).apply {
+            text = "Ver log do TikTok (completo)"; isAllCaps = false
+            setOnClickListener { showFullLog() }
+        })
+        box.addView(Button(this).apply {
             text = "Parar tudo"; isAllCaps = false
             setOnClickListener { stopAll(null); toast("Tudo parado") }
         })
@@ -275,6 +279,30 @@ class MainActivity : Activity() {
                 } catch (e: Throwable) { sb.append("Espaço $u: erro ${e.message}\n") }
             }
             h.post { showText("Resultado Google", sb.toString()) }
+        }.start()
+    }
+
+    private fun showFullLog() {
+        Thread {
+            val out = StringBuilder()
+            try {
+                val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+                val pids = HashSet<String>()
+                am.runningAppProcesses?.forEach { if (it.processName.startsWith(packageName + ":p")) { pids.add(it.pid.toString()); out.append("processo ").append(it.processName).append(" pid ").append(it.pid).append("\n") } }
+                if (pids.isEmpty()) out.append("(nenhum processo virtual vivo agora)\n")
+                val pr = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "threadtime", "-t", "20000"))
+                val noise = Regex("ApkAssets|ZipFile.close|failed to call close|avc:  granted|Access denied finding property|Failed to find entry|performReceive|AconfigFlags")
+                val sys = Regex("ActivityTaskManager|ActivityManager|WindowManager|InputDispatcher|am_|wm_")
+                val mine = Regex("musically|com.exp.vbox|ProxyActivity")
+                val lines = pr.inputStream.bufferedReader().readLines().filter { l ->
+                    if (noise.containsMatchIn(l)) return@filter false
+                    val f = l.trim().split(Regex("\\s+"), 6)
+                    val pid = if (f.size > 3) f[2] else ""
+                    pid in pids || (sys.containsMatchIn(l) && mine.containsMatchIn(l))
+                }
+                lines.takeLast(250).forEach { out.append(it.take(260)).append("\n") }
+            } catch (e: Throwable) { out.append("sem acesso ao log: ").append(e.message) }
+            h.post { showText("Log do TikTok", out.toString()) }
         }.start()
     }
 
