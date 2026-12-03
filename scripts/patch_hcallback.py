@@ -58,6 +58,17 @@ helper = (
  "        return l;\n"
  "    }\n\n"
 )
+s = rep(s,
+ "                        activityInfo.processName);\n                return true;\n            }\n",
+ "                        activityInfo.processName);\n"
+ "                Log.w(\"VBOX\", \"app iniciado; troca continua na mesma passada (sem reenfileirar)\");\n"
+ "            }\n", "bind")
+
+s = rep(s,
+ "                    if (msg.what == BRActivityThreadH.get().EXECUTE_TRANSACTION()) {\n",
+ "                    if (msg.what == BRActivityThreadH.get().EXECUTE_TRANSACTION()) {\n"
+ "                        Log.w(\"VBOX\", \"H recebeu EXECUTE_TRANSACTION\");\n", "exec")
+
 s = rep(s, "    private Object getLaunchActivityItem(Object clientTransaction) {\n",
         helper + "    private Object getLaunchActivityItem(Object clientTransaction) {\n", "helper")
 open(H, "w", encoding="utf-8").write(s)
