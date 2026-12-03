@@ -342,21 +342,25 @@ class MainActivity : Activity() {
         Thread {
             val out = StringBuilder()
             try {
-                val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
-                val pids = HashSet<String>()
-                am.runningAppProcesses?.forEach { if (it.processName.startsWith(packageName + ":p")) { pids.add(it.pid.toString()); out.append("processo ").append(it.processName).append(" pid ").append(it.pid).append("\n") } }
-                if (pids.isEmpty()) out.append("(nenhum processo virtual vivo agora)\n")
-                val pr = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "threadtime", "-t", "20000"))
-                val noise = Regex("ApkAssets|ZipFile.close|failed to call close|avc:  granted|Access denied finding property|Failed to find entry|performReceive|AconfigFlags")
-                val sys = Regex("ActivityTaskManager|ActivityManager|WindowManager|InputDispatcher|am_|wm_")
-                val mine = Regex("musically|com.exp.vbox|ProxyActivity")
-                val lines = pr.inputStream.bufferedReader().readLines().filter { l ->
-                    if (noise.containsMatchIn(l)) return@filter false
-                    val f = l.trim().split(Regex("\\s+"), 6)
-                    val pid = if (f.size > 3) f[2] else ""
-                    pid in pids || (sys.containsMatchIn(l) && mine.containsMatchIn(l))
+                // rede: VPN, DNS privado e para onde os nomes do TikTok apontam
+                val cm = getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+                val vpn = caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true
+                out.append("VPN ativa: ").append(if (vpn) "SIM" else "não").append("\n")
+                val pdns = try { android.provider.Settings.Global.getString(contentResolver, "private_dns_mode") } catch (_: Throwable) { null }
+                out.append("DNS privado: ").append(pdns ?: "?").append("\n")
+                for (hn in listOf("www.tiktok.com", "api16-normal-c-useast1a.tiktokv.com", "www.google.com")) {
+                    val r = try { java.net.InetAddress.getAllByName(hn).joinToString(",") { it.hostAddress ?: "?" } } catch (e: Throwable) { "erro: " + e.javaClass.simpleName }
+                    out.append(hn).append(" -> ").append(r).append("\n")
                 }
-                lines.takeLast(250).forEach { out.append(it.take(260)).append("\n") }
+                out.append("----\n")
+                val pr = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "threadtime", "-t", "20000"))
+                val noise = Regex("ApkAssets|ZipFile.close|failed to call close|avc:  |Access denied finding property|Failed to find entry|performReceive|AconfigFlags|RenderInspector|NativeCore: Skipping hook|NativeCore: Hooked")
+                val all = pr.inputStream.bufferedReader().readLines().filter { !noise.containsMatchIn(it) }
+                // começa na última vez que um processo virtual iniciou
+                var start = all.indexOfLast { it.contains("SocialMediaCrashPrevention") || it.contains("doAttachBaseContext") }
+                if (start < 0) start = maxOf(0, all.size - 250)
+                all.drop(start).takeLast(300).forEach { out.append(it.take(240)).append("\n") }
             } catch (e: Throwable) { out.append("sem acesso ao log: ").append(e.message) }
             h.post { showText("Log do TikTok", out.toString()) }
         }.start()
