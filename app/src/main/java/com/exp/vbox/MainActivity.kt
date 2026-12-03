@@ -110,10 +110,6 @@ class MainActivity : Activity() {
             box.addView(r)
         }
         box.addView(Button(this).apply {
-            text = "TikTok: reparar bibliotecas (splits)"; isAllCaps = false
-            setOnClickListener { repairTikTok() }
-        })
-        box.addView(Button(this).apply {
             text = "Google (GMS): ligar/desligar nos espaços"; isAllCaps = false
             setOnClickListener { installGms() }
         })
@@ -165,7 +161,6 @@ class MainActivity : Activity() {
                 try { BlackBoxCore.get().createUser(s.user) } catch (_: Throwable) {}
                 val r = BlackBoxCore.get().installPackageAsUser(s.pkg, s.user)
                 msg = if (r.success) "Instalado" else "Falhou: " + r.msg
-                if (r.success && s.pkg == TIKTOK) msg += "\n" + copySplitLibs(s)
             } catch (e: Throwable) {
                 msg = "Erro: " + e.message
             }

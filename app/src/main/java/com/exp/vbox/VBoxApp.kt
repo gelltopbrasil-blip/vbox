@@ -8,6 +8,12 @@ import top.niunaijun.blackbox.app.configuration.ClientConfiguration
 class VBoxApp : Application() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
+        // libera as APIs internas do Android (o motor precisa delas; no Android 15 a liberação dele falha)
+        try {
+            org.lsposed.hiddenapibypass.HiddenApiBypass.addHiddenApiExemptions("L")
+        } catch (e: Throwable) {
+            android.util.Log.e("VBox", "hiddenapi: " + e.message)
+        }
         try {
             BlackBoxCore.get().doAttachBaseContext(base, object : ClientConfiguration() {
                 override fun getHostPackageName(): String = base.packageName
