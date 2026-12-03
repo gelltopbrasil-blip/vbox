@@ -283,7 +283,7 @@ class MainActivity : Activity() {
             val out = StringBuilder()
             try {
                 val pr = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "6000"))
-                val noise = Regex("ActivityDispatchInstrumentation|AppInstrumentation|MIUIInput|MessageMonitor|UserSceneDetector|handleBoundsCompat")
+                val noise = Regex("ApkAssets|ZipFile.close|failed to call close|avc:  granted|Access denied finding property|ActivityDispatchInstrumentation|AppInstrumentation|MIUIInput|MessageMonitor|UserSceneDetector|handleBoundsCompat")
                 val key = Regex("FATAL|AndroidRuntime|Exception|crash|SIGSEGV|Abort|BlackBox|blackbox|VBox|ClassNotFound|NoSuch|denied|fail", RegexOption.IGNORE_CASE)
                 val strong = Regex("Caused by|Uncaught|SecurityException|Permission Denial|ConnectException|UnknownHost|UnsatisfiedLink|NoClassDefFound|Abort message|has died|proc_died|Force finish|am_crash|Killing |lowmemorykiller|signal 9|SplitHelper|Failed to load|Skipping")
                 val lvl = Regex("^\\S+ \\S+\\s+\\d+\\s+\\d+ ([VDIWEF]) ")

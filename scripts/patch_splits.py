@@ -87,11 +87,6 @@ ins = a + (
 )
 s = s.replace(a, ins)
 
-b = "            BRAssetManager.get(assets).addAssetPath(ps.pkg.baseCodePath);\n"
-if s.count(b) != 1:
-    print("ERRO: ancora addAssetPath nao encontrada"); sys.exit(1)
-s = s.replace(b, b +
-    "            try { for (String vs : SplitHelper.findSplits(ps.pkg.baseCodePath)) BRAssetManager.get(assets).addAssetPath(vs); } catch (Throwable ignored) {}\n")
 open(COMPAT, "w", encoding="utf-8").write(s)
 open(HELPER, "w", encoding="utf-8").write(HELPER_SRC)
 print("patch splits aplicado")
