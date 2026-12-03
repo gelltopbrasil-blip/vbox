@@ -82,7 +82,8 @@ class MainActivity : Activity() {
     private fun build() {
         box.removeAllViews()
         statusViews.clear()
-        box.addView(tv("VBox", 22f, true))
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Throwable) { "?" }
+        box.addView(tv("VBox v" + ver, 22f, true))
         ramTv = tv(ramText(), 12f)
         box.addView(ramTv)
 
@@ -120,6 +121,10 @@ class MainActivity : Activity() {
         box.addView(Button(this).apply {
             text = "Ver log do TikTok (completo)"; isAllCaps = false
             setOnClickListener { showFullLog() }
+        })
+        box.addView(Button(this).apply {
+            text = "Permissões"; isAllCaps = false
+            setOnClickListener { showPerms() }
         })
         box.addView(Button(this).apply {
             text = "Parar tudo"; isAllCaps = false
@@ -174,9 +179,19 @@ class MainActivity : Activity() {
 
     private fun open(s: Slot) {
         if (!installed(s)) { toast("Instale primeiro"); return }
-        stopAll(s)
-        val ok = try { BlackBoxCore.get().launchApk(s.pkg, s.user) } catch (_: Throwable) { false }
-        if (!ok) toast("Não abriu")
+        toast("Preparando… (na 1ª vez pode levar 1 minuto)")
+        Thread {
+            try {
+                val src = packageManager.getApplicationInfo(s.pkg, 0).sourceDir
+                val sp = top.niunaijun.blackbox.core.system.pm.SplitHelper.findSplits(src)
+                if (sp.isNotEmpty()) top.niunaijun.blackbox.core.system.pm.SplitHelper.ensureLibs(s.pkg, src, sp)
+            } catch (_: Throwable) {}
+            h.post {
+                stopAll(s)
+                val ok = try { BlackBoxCore.get().launchApk(s.pkg, s.user) } catch (_: Throwable) { false }
+                if (!ok) toast("Não abriu")
+            }
+        }.start()
     }
 
     private fun stop(s: Slot) {
@@ -280,6 +295,47 @@ class MainActivity : Activity() {
             }
             h.post { showText("Resultado Google", sb.toString()) }
         }.start()
+    }
+
+    private fun showPerms() {
+        val items = ArrayList<String>()
+        val acts = ArrayList<() -> Unit>()
+        val pkgUri = android.net.Uri.parse("package:" + packageName)
+        fun go(i: android.content.Intent) { try { startActivity(i) } catch (e: Throwable) { toast("Não abriu: " + e.message) } }
+        fun mark(ok: Boolean) = if (ok) "✔ " else "✘ "
+
+        items.add(mark(android.provider.Settings.canDrawOverlays(this)) + "Aparecer sobre outros apps")
+        acts.add { go(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri)) }
+
+        val allFiles = if (android.os.Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager() else true
+        items.add(mark(allFiles) + "Acesso a todos os arquivos")
+        acts.add {
+            if (android.os.Build.VERSION.SDK_INT >= 30)
+                go(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkgUri))
+        }
+
+        val pm = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        items.add(mark(pm.isIgnoringBatteryOptimizations(packageName)) + "Sem restrição de bateria (segundo plano)")
+        acts.add { go(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri)) }
+
+        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        items.add(mark(nm.areNotificationsEnabled()) + "Notificações")
+        acts.add {
+            go(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+        }
+
+        val rt = arrayOf(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO,
+            android.Manifest.permission.READ_EXTERNAL_STORAGE, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        val rtOk = rt.all { checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        items.add(mark(rtOk) + "Câmera, microfone e armazenamento")
+        acts.add { requestPermissions(rt, 7) }
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Permissões do VBox")
+            .setItems(items.toTypedArray()) { _, which -> acts[which]() }
+            .setNegativeButton("Fechar", null)
+            .show()
     }
 
     private fun showFullLog() {

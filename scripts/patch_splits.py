@@ -79,7 +79,6 @@ ins = a + (
     "        try {\n"
     "            String[] vsp = SplitHelper.findSplits(sourceDir);\n"
     "            if (vsp.length > 0) {\n"
-    "                SplitHelper.ensureLibs(ai.packageName, sourceDir, vsp);\n"
     "                ai.nativeLibraryDir = BEnvironment.getAppLibDir(ai.packageName).getAbsolutePath();\n"
     "                SplitHelper.setSplits(ai, vsp);\n"
     "            }\n"

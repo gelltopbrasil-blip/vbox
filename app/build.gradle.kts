@@ -11,7 +11,7 @@ android {
         // BlackBox precisa de targetSdk 28 no app hospedeiro (o Android novo bloqueia o motor se for maior)
         targetSdk = 28
         versionCode = 1000 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
-        versionName = "0.4.2"
+        versionName = "0.4.3"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     signingConfigs {
