@@ -210,6 +210,8 @@ class MainActivity : Activity() {
             val dest = java.io.File(applicationInfo.dataDir, "blackbox/data/user/${s.user}/${s.pkg}/files/esolib/arm64-v8a")
             dest.mkdirs()
             var n = 0
+            var skipped = 0
+            var failed = 0
             var found = ""
             for (sp in splits) {
                 java.util.zip.ZipFile(sp).use { z ->
@@ -218,19 +220,23 @@ class MainActivity : Activity() {
                         val e = en.nextElement()
                         if (e.isDirectory) continue
                         val name = e.name
-                        if (name.startsWith("lib/arm64-v8a/") && name.endsWith(".so")) {
-                            val out = java.io.File(dest, name.substringAfterLast('/'))
+                        if (!(name.startsWith("lib/arm64-v8a/") && name.endsWith(".so"))) continue
+                        val out = java.io.File(dest, name.substringAfterLast('/'))
+                        if (name.endsWith("libssquiche.so")) found = java.io.File(sp).name
+                        if (out.exists()) { skipped++; continue }
+                        try {
                             z.getInputStream(e).use { i -> out.outputStream().use { o -> i.copyTo(o) } }
                             out.setReadable(true, false)
                             out.setExecutable(true, false)
+                            out.setReadOnly()
                             n++
-                            if (name.endsWith("libssquiche.so")) found = java.io.File(sp).name
-                        }
+                        } catch (_: Throwable) { failed++ }
                     }
                 }
             }
-            "Espaço ${s.user}: $n bibliotecas copiadas de ${splits.size} splits" +
-                (if (found.isNotEmpty()) " (libssquiche veio de $found)" else " (libssquiche NÃO está nos splits)") +
+            "Espaço ${s.user}: $n novas copiadas, $skipped já existiam, $failed falharam (${splits.size} splits)" +
+                (if (found.isNotEmpty()) "\nlibssquiche está em $found" else "\nlibssquiche NÃO está nos splits") +
+                "\nlibssquiche na pasta agora: " + java.io.File(dest, "libssquiche.so").exists() +
                 "\nDestino: " + dest.path
         } catch (e: Throwable) { "Espaço ${s.user}: erro " + e.message }
     }
