@@ -355,7 +355,7 @@ class MainActivity : Activity() {
                 }
                 out.append("----\n")
                 val pr = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "threadtime", "-t", "20000"))
-                val noise = Regex("ApkAssets|ZipFile.close|failed to call close|avc:  |Access denied finding property|Failed to find entry|performReceive|AconfigFlags|RenderInspector|NativeCore: Skipping hook|NativeCore: Hooked")
+                val noise = Regex("ApkAssets|ZipFile.close|failed to call close|avc:  |Access denied finding property|Failed to find entry|performReceive|AconfigFlags|RenderInspector|NativeCore: Skipping hook|NativeCore: Hooked|NativeCore: register|NativeCore: AccessFlag|TransactionThrottler|HardwareRenderer preload|ActivityDispatchInstrumentation|AppInstrumentation|ChimeraCfgMgr|FileUtils: Failed to set world")
                 val all = pr.inputStream.bufferedReader().readLines().filter { !noise.containsMatchIn(it) }
                 // começa na última vez que um processo virtual iniciou
                 var start = all.indexOfLast { it.contains("SocialMediaCrashPrevention") || it.contains("doAttachBaseContext") }
