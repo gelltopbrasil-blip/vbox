@@ -4,21 +4,23 @@ plugins {
 }
 android {
     namespace = "com.exp.vbox"
-    compileSdk = 34
+    compileSdk = 35
     defaultConfig {
         applicationId = "com.exp.vbox"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        // BlackBox precisa de targetSdk 28 no app hospedeiro (o Android novo bloqueia o motor se for maior)
+        targetSdk = 28
+        versionCode = 2
+        versionName = "0.2"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions { jvmTarget = "21" }
+    packaging { jniLibs { useLegacyPackaging = true } }
 }
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    // Próximo passo: motor de container virtual (BlackBox/VirtualApp) e tun2socks nativo
+    implementation(project(":Bcore"))
 }
