@@ -110,6 +110,14 @@ class MainActivity : Activity() {
             box.addView(r)
         }
         box.addView(Button(this).apply {
+            text = "Gmail: instalar Google Play Services dentro (pesado)"; isAllCaps = false
+            setOnClickListener { installGms() }
+        })
+        box.addView(Button(this).apply {
+            text = "Ver log de erros"; isAllCaps = false
+            setOnClickListener { showLog() }
+        })
+        box.addView(Button(this).apply {
             text = "Parar tudo"; isAllCaps = false
             setOnClickListener { stopAll(null); toast("Tudo parado") }
         })
@@ -185,6 +193,51 @@ class MainActivity : Activity() {
             if (s === except || !installed(s)) continue
             try { BlackBoxCore.get().stopPackage(s.pkg, s.user) } catch (_: Throwable) {}
         }
+    }
+
+    private fun installGms() {
+        toast("Instalando Google (pode demorar)…")
+        Thread {
+            val sb = StringBuilder()
+            for (pkg in listOf("com.google.android.gsf", "com.google.android.gms", "com.android.vending")) {
+                try {
+                    packageManager.getPackageInfo(pkg, 0)
+                } catch (_: Throwable) { sb.append("$pkg: não existe no celular\n"); continue }
+                try {
+                    try { BlackBoxCore.get().createUser(0) } catch (_: Throwable) {}
+                    val r = BlackBoxCore.get().installPackageAsUser(pkg, 0)
+                    sb.append(pkg).append(": ").append(if (r.success) "ok" else "falhou " + r.msg).append("\n")
+                } catch (e: Throwable) { sb.append("$pkg: erro ${e.message}\n") }
+            }
+            h.post { showText("Resultado Google", sb.toString()) }
+        }.start()
+    }
+
+    private fun showLog() {
+        Thread {
+            val out = StringBuilder()
+            try {
+                val pr = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "1500"))
+                val re = Regex("FATAL|AndroidRuntime|VBox|BlackBox|Exception|Error|crash|SIGSEGV|Abort", RegexOption.IGNORE_CASE)
+                val lines = pr.inputStream.bufferedReader().readLines().filter { re.containsMatchIn(it) }
+                lines.takeLast(70).forEach { out.append(it.take(220)).append("\n") }
+            } catch (e: Throwable) { out.append("sem acesso ao log: ").append(e.message) }
+            if (out.isEmpty()) out.append("(nenhum erro no log)")
+            h.post { showText("Log", out.toString()) }
+        }.start()
+    }
+
+    private fun showText(title: String, text: String) {
+        val t = TextView(this).apply { this.text = text; textSize = 10f; setTextIsSelectable(true); setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        val sv = ScrollView(this).apply { addView(t) }
+        android.app.AlertDialog.Builder(this).setTitle(title).setView(sv)
+            .setPositiveButton("Copiar") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("vbox", text))
+                toast("Copiado")
+            }
+            .setNegativeButton("Fechar", null).show()
+        refreshStatus()
     }
 
     private fun ramText(): String {
