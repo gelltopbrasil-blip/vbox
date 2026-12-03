@@ -217,13 +217,19 @@ class MainActivity : Activity() {
         Thread {
             val out = StringBuilder()
             try {
-                val pr = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "1500"))
-                val re = Regex("FATAL|AndroidRuntime|VBox|BlackBox|Exception|Error|crash|SIGSEGV|Abort", RegexOption.IGNORE_CASE)
-                val lines = pr.inputStream.bufferedReader().readLines().filter { re.containsMatchIn(it) }
-                lines.takeLast(70).forEach { out.append(it.take(220)).append("\n") }
+                val pr = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "6000"))
+                val noise = Regex("ActivityDispatchInstrumentation|AppInstrumentation|MIUIInput|MessageMonitor|UserSceneDetector|handleBoundsCompat")
+                val key = Regex("FATAL|AndroidRuntime|Exception|crash|SIGSEGV|Abort|BlackBox|blackbox|VBox|ClassNotFound|NoSuch|denied|fail", RegexOption.IGNORE_CASE)
+                val lvl = Regex("^\\S+ \\S+\\s+\\d+\\s+\\d+ ([VDIWEF]) ")
+                val lines = pr.inputStream.bufferedReader().readLines().filter { l ->
+                    if (noise.containsMatchIn(l)) return@filter false
+                    val lv = lvl.find(l)?.groupValues?.get(1) ?: ""
+                    lv == "E" || lv == "F" || (lv == "W" && key.containsMatchIn(l)) || l.contains("AndroidRuntime")
+                }
+                lines.takeLast(60).forEach { out.append(it.take(240)).append("\\n") }
             } catch (e: Throwable) { out.append("sem acesso ao log: ").append(e.message) }
             if (out.isEmpty()) out.append("(nenhum erro no log)")
-            h.post { showText("Log", out.toString()) }
+            h.post { showText("Log (só erros)", out.toString()) }
         }.start()
     }
 
