@@ -110,6 +110,29 @@ class MainActivity : Activity() {
             r.addView(btn("Limpar") { clear(s) })
             box.addView(r)
         }
+        val auto = java.io.File(filesDir, "vbox_auto.json")
+        fun cfg(on: Boolean) {
+            val min = getSharedPreferences("vbox", MODE_PRIVATE).getInt("amin", 8)
+            val max = getSharedPreferences("vbox", MODE_PRIVATE).getInt("amax", 15)
+            val lk = getSharedPreferences("vbox", MODE_PRIVATE).getInt("alike", 30)
+            try { auto.writeText("{\"on\":$on,\"min\":$min,\"max\":$max,\"likePct\":$lk}"); auto.setReadable(true, false) } catch (_: Throwable) {}
+        }
+        box.addView(tv("Rolar/curtir automático (dentro do TikTok)", 16f, true).apply { setPadding(0, dp(14), 0, 0) })
+        val pr = getSharedPreferences("vbox", MODE_PRIVATE)
+        val info = tv("Troca de vídeo a cada ${pr.getInt("amin", 8)}–${pr.getInt("amax", 15)} s · curtir em ${pr.getInt("alike", 30)}% dos vídeos", 12f)
+        box.addView(info)
+        val ar = LinearLayout(this)
+        ar.addView(btn("Ligar") { cfg(true); toast("Ligado: abra o TikTok e deixe na tela do feed") })
+        ar.addView(btn("Desligar") { cfg(false); toast("Desligado") })
+        ar.addView(btn("Mais lento") {
+            pr.edit().putInt("amin", pr.getInt("amin", 8) + 2).putInt("amax", pr.getInt("amax", 15) + 3).apply(); build() })
+        ar.addView(btn("Mais rápido") {
+            pr.edit().putInt("amin", (pr.getInt("amin", 8) - 2).coerceAtLeast(3)).putInt("amax", (pr.getInt("amax", 15) - 3).coerceAtLeast(5)).apply(); build() })
+        box.addView(ar)
+        val lr = LinearLayout(this)
+        lr.addView(btn("Curtir −10%") { pr.edit().putInt("alike", (pr.getInt("alike", 30) - 10).coerceAtLeast(0)).apply(); build() })
+        lr.addView(btn("Curtir +10%") { pr.edit().putInt("alike", (pr.getInt("alike", 30) + 10).coerceAtMost(100)).apply(); build() })
+        box.addView(lr)
         box.addView(Button(this).apply {
             text = "Google (GMS): ligar/desligar nos espaços"; isAllCaps = false
             setOnClickListener { installGms() }
@@ -185,6 +208,7 @@ class MainActivity : Activity() {
                 val src = packageManager.getApplicationInfo(s.pkg, 0).sourceDir
                 val sp = top.niunaijun.blackbox.core.system.pm.SplitHelper.findSplits(src)
                 if (sp.isNotEmpty()) top.niunaijun.blackbox.core.system.pm.SplitHelper.ensureLibs(s.pkg, src, sp)
+                if (s.pkg == TIKTOK) android.util.Log.w("VBOX", copySplitLibs(s))
             } catch (_: Throwable) {}
             h.post {
                 stopAll(s)
@@ -227,6 +251,7 @@ class MainActivity : Activity() {
             var skipped = 0
             var failed = 0
             var found = ""
+            var imgIn = ""
             for (sp in splits) {
                 java.util.zip.ZipFile(sp).use { z ->
                     val en = z.entries()
@@ -237,6 +262,7 @@ class MainActivity : Activity() {
                         if (!(name.startsWith("lib/arm64-v8a/") && name.endsWith(".so"))) continue
                         val out = java.io.File(dest, name.substringAfterLast('/'))
                         if (name.endsWith("libssquiche.so")) found = java.io.File(sp).name
+                        if (name.endsWith("libimagepipeline.so")) imgIn = java.io.File(sp).name
                         if (out.exists()) { skipped++; continue }
                         try {
                             z.getInputStream(e).use { i -> out.outputStream().use { o -> i.copyTo(o) } }
@@ -248,7 +274,7 @@ class MainActivity : Activity() {
                     }
                 }
             }
-            "Espaço ${s.user}: $n novas copiadas, $skipped já existiam, $failed falharam (${splits.size} splits)" +
+            "libimagepipeline " + (if (imgIn.isNotEmpty()) "em $imgIn" else "NAO esta nos splits") + " | Espaço ${s.user}: $n novas copiadas, $skipped já existiam, $failed falharam (${splits.size} splits)" +
                 (if (found.isNotEmpty()) "\nlibssquiche está em $found" else "\nlibssquiche NÃO está nos splits") +
                 "\nlibssquiche na pasta agora: " + java.io.File(dest, "libssquiche.so").exists() +
                 "\nDestino: " + dest.path

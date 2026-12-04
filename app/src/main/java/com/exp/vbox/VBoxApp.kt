@@ -27,6 +27,10 @@ class VBoxApp : Application() {
         super.onCreate()
         try {
             BlackBoxCore.get().doCreate()
+            BlackBoxCore.get().addAppLifecycleCallback(object : top.niunaijun.blackbox.app.configuration.AppLifecycleCallback() {
+                override fun onActivityStarted(activity: android.app.Activity) { AutoRunner.onResume(activity) }
+                override fun onActivityDestroyed(activity: android.app.Activity) { AutoRunner.onPause(activity) }
+            })
         } catch (e: Throwable) {
             android.util.Log.e("VBox", "create: " + e.message)
         }
