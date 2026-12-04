@@ -256,6 +256,10 @@ class MainActivity : Activity() {
             val splits = ai.splitSourceDirs ?: return "App sem splits"
             val dest = java.io.File(applicationInfo.dataDir, "blackbox/data/user/${s.user}/${s.pkg}/files/esolib/arm64-v8a")
             dest.mkdirs()
+            // o TikTok deixa a pasta somente-leitura; libera para o dono (nós) poder gravar
+            try { java.io.File(applicationInfo.dataDir, "blackbox/data/user/${s.user}/${s.pkg}/files").setWritable(true, true) } catch (_: Throwable) {}
+            try { java.io.File(applicationInfo.dataDir, "blackbox/data/user/${s.user}/${s.pkg}/files/esolib").setWritable(true, true) } catch (_: Throwable) {}
+            try { dest.setWritable(true, true); dest.setExecutable(true, true); dest.setReadable(true, false) } catch (_: Throwable) {}
             var stub = ""
             try {
                 val sf = java.io.File(dest, "libimagepipeline.so")
