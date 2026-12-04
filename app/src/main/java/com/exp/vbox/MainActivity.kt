@@ -256,6 +256,15 @@ class MainActivity : Activity() {
             val splits = ai.splitSourceDirs ?: return "App sem splits"
             val dest = java.io.File(applicationInfo.dataDir, "blackbox/data/user/${s.user}/${s.pkg}/files/esolib/arm64-v8a")
             dest.mkdirs()
+            var stub = ""
+            try {
+                val sf = java.io.File(dest, "libimagepipeline.so")
+                if (!sf.exists()) {
+                    assets.open("libimagepipeline.so").use { i -> sf.outputStream().use { o -> i.copyTo(o) } }
+                    sf.setReadable(true, false); sf.setExecutable(true, false)
+                    stub = "\nlibimagepipeline substituta instalada"
+                }
+            } catch (t: Throwable) { stub = "\nsubstituta falhou: " + t }
             var n = 0
             var skipped = 0
             var failed = 0
@@ -279,14 +288,14 @@ class MainActivity : Activity() {
                             out.setExecutable(true, false)
                             out.setReadOnly()
                             n++
-                        } catch (_: Throwable) { failed++ }
+                        } catch (t: Throwable) { failed++ }
                     }
                 }
             }
             "libimagepipeline " + (if (imgIn.isNotEmpty()) "em $imgIn" else "NAO esta nos splits") + " | Espaço ${s.user}: $n novas copiadas, $skipped já existiam, $failed falharam (${splits.size} splits)" +
                 (if (found.isNotEmpty()) "\nlibssquiche está em $found" else "\nlibssquiche NÃO está nos splits") +
                 "\nlibssquiche na pasta agora: " + java.io.File(dest, "libssquiche.so").exists() +
-                "\nDestino: " + dest.path
+                stub + "\nDestino: " + dest.path
         } catch (e: Throwable) { "Espaço ${s.user}: erro " + e.message }
     }
 
