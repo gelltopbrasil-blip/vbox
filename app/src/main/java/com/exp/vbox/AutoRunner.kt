@@ -19,6 +19,25 @@ object AutoRunner {
     private val main = Handler(Looper.getMainLooper())
     private val rnd = Random()
     @Volatile private var cur: Activity? = null
+    @Volatile private var injecting = false
+    @Volatile private var lastTouch = 0L
+    @Volatile private var enabledSince = 0L
+    @Volatile private var wasOn = false
+
+    /** Marca toques de verdade (do usuário) para pausar a automação enquanto ele mexe. */
+    private class TouchCb(val o: android.view.Window.Callback) : android.view.Window.Callback by o {
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (!injecting) lastTouch = SystemClock.uptimeMillis()
+            return o.dispatchTouchEvent(event)
+        }
+    }
+    private fun wrap(a: Activity) {
+        try {
+            val cb = a.window.callback
+            if (cb != null && cb !is TouchCb) a.window.callback = TouchCb(cb)
+        } catch (_: Throwable) {}
+    }
+    private val procStart = System.currentTimeMillis()
     @Volatile private var started = false
 
     fun onResume(a: Activity) { cur = a; start() }
@@ -38,7 +57,11 @@ object AutoRunner {
                 val a = cur
                 if (f.exists() && a != null) {
                     val j = JSONObject(f.readText())
-                    if (j.optBoolean("on", false)) {
+                    // so vale se "Ligar" foi tocado DEPOIS desta abertura do TikTok
+                    val on = j.optBoolean("on", false) && j.optLong("ts", 0L) > procStart
+                    if (!on) { next = 2000L }
+                    if (false) {
+                    } else if (on) {
                         val min = j.optInt("min", 8).coerceAtLeast(2)
                         val max = j.optInt("max", 15).coerceAtLeast(min)
                         val like = j.optInt("likePct", 30).coerceIn(0, 100)
@@ -57,7 +80,8 @@ object AutoRunner {
     private fun send(a: Activity, action: Int, x: Float, y: Float, down: Long) {
         val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0)
         e.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-        a.window.decorView.dispatchTouchEvent(e)
+        injecting = true
+        try { a.window.decorView.dispatchTouchEvent(e) } finally { injecting = false }
         e.recycle()
     }
 

@@ -115,7 +115,7 @@ class MainActivity : Activity() {
             val min = getSharedPreferences("vbox", MODE_PRIVATE).getInt("amin", 8)
             val max = getSharedPreferences("vbox", MODE_PRIVATE).getInt("amax", 15)
             val lk = getSharedPreferences("vbox", MODE_PRIVATE).getInt("alike", 30)
-            try { auto.writeText("{\"on\":$on,\"min\":$min,\"max\":$max,\"likePct\":$lk}"); auto.setReadable(true, false) } catch (_: Throwable) {}
+            try { auto.writeText("{\"on\":$on,\"ts\":${System.currentTimeMillis()},\"min\":$min,\"max\":$max,\"likePct\":$lk}"); auto.setReadable(true, false) } catch (_: Throwable) {}
         }
         box.addView(tv("Rolar/curtir automático (dentro do TikTok)", 16f, true).apply { setPadding(0, dp(14), 0, 0) })
         val pr = getSharedPreferences("vbox", MODE_PRIVATE)
@@ -136,6 +136,15 @@ class MainActivity : Activity() {
         box.addView(Button(this).apply {
             text = "Google (GMS): ligar/desligar nos espaços"; isAllCaps = false
             setOnClickListener { installGms() }
+        })
+        box.addView(Button(this).apply {
+            text = "Verificar bibliotecas do TikTok"; isAllCaps = false
+            setOnClickListener {
+                Thread {
+                    val r = slots.filter { it.pkg == TIKTOK && installed(it) }.joinToString("\n\n") { copySplitLibs(it) }
+                    h.post { showText("Bibliotecas", if (r.isEmpty()) "TikTok não instalado" else r) }
+                }.start()
+            }
         })
         box.addView(Button(this).apply {
             text = "Ver log de erros"; isAllCaps = false
